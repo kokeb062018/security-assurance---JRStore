@@ -1,0 +1,86 @@
+name: PHPUnit Tests
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root_password
+          MYSQL_DATABASE: test_database
+          MYSQL_USER: test_user
+          MYSQL_PASSWORD: test_password
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mysqli, pdo, pdo_mysql
+          coverage: xdebug
+
+      - name: Validate composer.json
+        run: composer validate --strict
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v3
+        with:
+          path: vendor
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
+
+      - name: Wait for MySQL
+        run: |
+          until mysqladmin ping -h"127.0.0.1" -P"3306" -u"test_user" -p"test_password" --silent; do
+            echo 'Waiting for MySQL...'
+            sleep 2
+          done
+
+      - name: Setup test database
+        run: |
+          mysql -h 127.0.0.1 -P 3306 -u test_user -ptest_password test_database < database/schema.sql
+        continue-on-error: true
+
+      - name: Run PHPUnit tests
+        run: ./vendor/bin/phpunit --testdox
+
+      - name: Run Unit Tests only
+        run: ./vendor/bin/phpunit --testsuite "Unit Tests" --testdox
+
+      - name: Run Integration Tests only
+        run: ./vendor/bin/phpunit --testsuite "Integration Tests" --testdox
+
+      - name: Generate code coverage report
+        run: ./vendor/bin/phpunit --coverage-html coverage --coverage-clover coverage.xml
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v3
+        with:
+          files: ./coverage.xml
+          flags: unittests
+          name: codecov-umbrella
+          fail_ci_if_error: false
+
+      - name: Archive code coverage results
+        uses: actions/upload-artifact@v3
+        with:
+          name: code-coverage-report
+          path: coverage/

@@ -1,0 +1,86 @@
+=== STARTING COMPLETE USER JOURNEY TEST ===
+
+--- Step 1: User Registration ---
+✓ User registered successfully
+  Email: integration_test_1768816424@example.com
+
+--- Step 2: Email Verification ---
+✓ Email verified successfully
+  User ID: 104
+
+--- Step 3: User Login ---
+✓ User logged in successfully
+  User: Integration Test User
+
+--- Step 4: Create Products ---
+✓ Product created: Test Product 1 - Laptop (ID: 73, Price: $999.99)
+✓ Product created: Test Product 2 - Mouse (ID: 74, Price: $29.99)
+✓ Product created: Test Product 3 - Desk (ID: 75, Price: $299.99)
+
+--- Step 5: Verify Products ---
+✓ Total products in database: 12
+  - Test Product 1 - Laptop: $999.99
+  - Test Product 2 - Mouse: $29.99
+  - Test Product 3 - Desk: $299.99
+
+--- Step 6: Add Products to Cart ---
+✓ Added to cart: Test Product 1 - Laptop x1
+✓ Added to cart: Test Product 2 - Mouse x2
+✓ Added to cart: Test Product 3 - Desk x1
+
+--- Step 7: Verify Cart ---
+Cart Contents:
+  - Test Product 1 - Laptop x1: $999.99 = $999.99
+  - Test Product 2 - Mouse x2: $29.99 = $59.98
+  - Test Product 3 - Desk x1: $299.99 = $299.99
+Cart Subtotal: $1359.96
+
+--- Step 8: Update Cart Quantity ---
+✓ Updated Test Product 1 - Laptop quantity to 3
+✓ Quantity verified: 3
+
+--- Step 9: Calculate Order Total ---
+Subtotal: $3359.94
+GST (10%): $335.99
+Expected Total: $3695.93
+
+--- Step 10: Create Order ---
+✓ Order created successfully
+  Order ID: 10
+  Total: $3695.93
+  Shipping: 123 Test Street, Test City, Test State 12345
+  Payment: Credit Card
+
+--- Step 11: Verify Cart Cleared ---
+✓ Cart is empty after order creation
+
+--- Step 12: Verify Order Details ---
+✓ Order verified
+  Status: pending
+  Items: 3
+  Subtotal: $3359.94
+  GST: $335.99
+  Total: $3695.93
+
+Order Items:
+  - Test Product 1 - Laptop x3: $999.99
+  - Test Product 2 - Mouse x2: $29.99
+  - Test Product 3 - Desk x1: $299.99
+
+--- Step 13: Get User Orders ---
+✓ User has 1 order(s)
+
+--- Step 14: Verify Products Still Exist ---
+✓ Product exists: Test Product 1 - Laptop
+✓ Product exists: Test Product 2 - Mouse
+✓ Product exists: Test Product 3 - Desk
+
+=== USER JOURNEY TEST COMPLETED SUCCESSFULLY ===
+
+Summary:
+- User registered and verified: integration_test_1768816424@example.com
+- Products created: 3
+- Cart items added: 3
+- Order created: #10
+- Order total: $3695.93
+- Cart cleared: Yes
