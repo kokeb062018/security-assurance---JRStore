@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="author" content="Jorge Rodriguez Serna" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login - JRStore</title>
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <header>
+      <div
+        class="container d-flex flex-column flex-lg-row justify-content-between align-items-center py-3"
+      >
+        <a href="index.html" class="logo">
+          <img src="images/logo.png" alt="JRStore Logo" />
+        </a>
+        <nav id="navbar" class="d-flex flex-column flex-lg-row gap-3">
+          <a href="index.html">Home</a>
+          <a href="about.html">About</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container my-4">
+      <!-- Login Form -->
+      <form id="loginForm" class="d-flex flex-column gap-3">
+        <h1 class="text-center text-primary-dark">Login</h1>
+        <div>
+          <label class="form-label" for="email">Email:</label>
+          <input class="form-control" type="email" id="email" required />
+        </div>
+        <div>
+          <label class="form-label" for="password">Password:</label>
+          <input class="form-control" type="password" id="password" required />
+        </div>
+        <button class="btn btn-primary" type="submit" id="loginButton">Login</button>
+        <p id="loginMessage" class="d-none mb-0"></p>
+        <div id="lockoutWarning" class="d-none p-3" style="background-color: #fff3cd; border: 1px solid #ffc107; border-radius: 4px;">
+          <strong>Warning:</strong> <span id="warningText"></span>
+        </div>
+        <p class="text-center mb-0">Don't have an account? <a href="register.html">Register here</a></p>
+      </form>
+
+      <!-- 2FA Verification Form -->
+      <form id="twoFAForm" class="d-none d-flex flex-column gap-3">
+        <h1 class="text-center text-primary-dark">Two-Factor Authentication</h1>
+        <p class="text-center">A 6-digit code has been sent to your email</p>
+        <div>
+          <label class="form-label" for="twoFACode">Enter 6-digit code:</label>
+          <input 
+            class="form-control text-center" 
+            type="text" 
+            id="twoFACode" 
+            maxlength="6" 
+            pattern="[0-9]{6}" 
+            required 
+            style="font-size: 24px; letter-spacing: 8px;"
+          />
+        </div>
+        <button class="btn btn-primary" type="submit" id="verify2FAButton">Verify Code</button>
+        <button class="btn btn-secondary" type="button" id="resend2FAButton">Resend Code</button>
+        <p id="twoFAMessage" class="d-none mb-0"></p>
+        <button class="btn btn-link" type="button" id="back2FAButton">Back to Login</button>
+      </form>
+
+      <!-- Email Verification Form -->
+      <form id="verificationForm" class="d-none d-flex flex-column gap-3">
+        <h1 class="text-center text-primary-dark">Verify Your Email</h1>
+        <p class="text-center">Please enter the verification code sent to <strong id="verificationEmail"></strong></p>
+        <div>
+          <label class="form-label" for="verificationCode">Enter 6-digit code:</label>
+          <input 
+            class="form-control text-center" 
+            type="text" 
+            id="verificationCode" 
+            maxlength="6" 
+            pattern="[0-9]{6}" 
+            required 
+            style="font-size: 24px; letter-spacing: 8px;"
+          />
+        </div>
+        <button class="btn btn-primary" type="submit" id="verifyEmailButton">Verify Email</button>
+        <button class="btn btn-secondary" type="button" id="resendVerificationButton">Resend Code</button>
+        <p id="verificationMessage" class="d-none mb-0"></p>
+        <button class="btn btn-link" type="button" id="backVerificationButton">Back to Login</button>
+      </form>
+    </main>
+
+    <footer>
+      <p>&copy; 2025 JRStore</p>
+    </footer>
+
+    <script src="js/security-utils.js"></script>
+    <script>
+      const API_URL = "./php/api/users.php";
+      let lockoutTimer = null;
+      let pendingVerificationEmail = null;
+
+      function startLockoutCountdown(seconds) {
+        SecurityUtils.setButtonState("loginButton", true);
+        SecurityUtils.showElement("lockoutWarning");
+
+        let remainingTime = seconds;
+        SecurityUtils.setTextContent("warningText", 
+          `Account is locked. Please try again in ${SecurityUtils.formatTime(remainingTime)}.`
+        );
+
+        if (lockoutTimer) clearInterval(lockoutTimer);
+
+        lockoutTimer = setInterval(() => {
+          remainingTime--;
+          
+          if (remainingTime <= 0) {
+            clearInterval(lockoutTimer);
+            SecurityUtils.setButtonState("loginButton", false);
+            SecurityUtils.hideElement("lockoutWarning");
+            SecurityUtils.displayMessage("loginMessage", 
+              "You can now try to login again.", "green"
+            );
+          } else {
+            SecurityUtils.setTextContent("warningText", 
+              `Account is locked. Please try again in ${SecurityUtils.formatTime(remainingTime)}.`
+            );
+          }
+        }, 1000);
+      }
+
+      function showForm(formId) {
+        SecurityUtils.hideElement("loginForm");
+        SecurityUtils.hideElement("twoFAForm");
+        SecurityUtils.hideElement("verificationForm");
+        SecurityUtils.showElement(formId);
+      }
+
+      // Login Form Handler
+      document.getElementById("loginForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const email = SecurityUtils.sanitizeInput(document.getElementById("email").value);
+        const password = SecurityUtils.sanitizeInput(document.getElementById("password").value);
+        
+        SecurityUtils.hideElement("loginMessage");
+        SecurityUtils.hideElement("lockoutWarning");
+
+        const response = await SecurityUtils.safeApiRequest(API_URL + "?action=login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password }),
+        });
+
+        const data = response.data;
+
+        if (response.status === 403 && data.requires_verification) {
+          // Email not verified
+          pendingVerificationEmail = data.email;
+          SecurityUtils.setTextContent("verificationEmail", SecurityUtils.escapeHtml(data.email));
+          showForm("verificationForm");
+          return;
+        }
+
+        if (response.success) {
+          if (data.requires_2fa) {
+            // Requires 2FA
+            showForm("twoFAForm");
+            document.getElementById("twoFACode").focus();
+            return;
+          }
+
+          // Login successful
+          const user = data.user;
+          SecurityUtils.setSessionData("user", user);
+          SecurityUtils.displayMessage("loginMessage", "Login successful! Redirecting...", "green");
+
+          setTimeout(() => {
+            window.location.href = user.is_admin ? "admin.html" : "user.html";
+          }, 1000);
+        } else if (response.status === 429) {
+          const retryAfterSeconds = data.retry_after_seconds || 0;
+          if (retryAfterSeconds > 0) {
+            startLockoutCountdown(retryAfterSeconds);
+          }
+        } else if (response.status === 401) {
+          if (data.remaining_attempts !== undefined && data.remaining_attempts > 0) {
+            SecurityUtils.displayMessage("loginMessage",
+              `Invalid credentials. ${data.remaining_attempts} attempt${data.remaining_attempts !== 1 ? 's' : ''} remaining.`,
+              "orange"
+            );
+            
+            if (data.remaining_attempts <= 2) {
+              SecurityUtils.showElement("lockoutWarning");
+              SecurityUtils.setTextContent("warningText",
+                `Warning: Only ${data.remaining_attempts} attempt${data.remaining_attempts !== 1 ? 's' : ''} left before account lockout!`
+              );
+            }
+          } else {
+            SecurityUtils.displayMessage("loginMessage", data.error || "Invalid credentials.", "red");
+          }
+        } else {
+          SecurityUtils.displayMessage("loginMessage", data.error || "An error occurred.", "red");
+        }
+      });
+
+      // 2FA Form Handler
+      document.getElementById("twoFAForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const code = SecurityUtils.sanitizeInput(document.getElementById("twoFACode").value);
+
+        const response = await SecurityUtils.safeApiRequest(API_URL + "?action=verify-2fa", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code }),
+        });
+
+        const data = response.data;
+
+        if (response.success) {
+          const user = data.user;
+          SecurityUtils.setSessionData("user", user);
+          SecurityUtils.displayMessage("twoFAMessage", "Verification successful! Redirecting...", "green");
+
+          setTimeout(() => {
+            window.location.href = user.is_admin ? "admin.html" : "user.html";
+          }, 1000);
+        } else {
+          SecurityUtils.displayMessage("twoFAMessage", data.error || "Invalid code.", "red");
+        }
+      });
+
+      // Resend 2FA Code
+      document.getElementById("resend2FAButton").addEventListener("click", async () => {
+        const response = await SecurityUtils.safeApiRequest(API_URL + "?action=resend-2fa", {
+          method: "POST",
+        });
+
+        const data = response.data;
+        SecurityUtils.displayMessage("twoFAMessage", 
+          data.message || data.error, 
+          response.success ? "green" : "red"
+        );
+      });
+
+      // Email Verification Handler
+      document.getElementById("verificationForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const code = SecurityUtils.sanitizeInput(document.getElementById("verificationCode").value);
+
+        const response = await SecurityUtils.safeApiRequest(API_URL + "?action=verify-email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: pendingVerificationEmail, code }),
+        });
+
+        const data = response.data;
+
+        if (response.success) {
+          SecurityUtils.displayMessage("verificationMessage", 
+            data.message + " Redirecting to login...", "green"
+          );
+
+          setTimeout(() => {
+            showForm("loginForm");
+            document.getElementById("verificationCode").value = "";
+          }, 2000);
+        } else {
+          SecurityUtils.displayMessage("verificationMessage", 
+            data.error || "Invalid code.", "red"
+          );
+        }
+      });
+
+      // Resend Verification Code
+      document.getElementById("resendVerificationButton").addEventListener("click", async () => {
+        const response = await SecurityUtils.safeApiRequest(API_URL + "?action=resend-verification", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: pendingVerificationEmail }),
+        });
+
+        const data = response.data;
+        SecurityUtils.displayMessage("verificationMessage", 
+          data.message || data.error, 
+          response.success ? "green" : "red"
+        );
+      });
+
+      // Back buttons
+      document.getElementById("back2FAButton").addEventListener("click", () => {
+        showForm("loginForm");
+        document.getElementById("twoFACode").value = "";
+      });
+
+      document.getElementById("backVerificationButton").addEventListener("click", () => {
+        showForm("loginForm");
+        document.getElementById("verificationCode").value = "";
+      });
+
+      // Cleanup on page unload
+      window.addEventListener("beforeunload", () => {
+        if (lockoutTimer) clearInterval(lockoutTimer);
+      });
+    </script>
+    <script src="js/account.js"></script>
+  </body>
+</html>

@@ -1,0 +1,128 @@
+@import url("https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/css/bootstrap.min.css");
+
+/* Bootstrap Customization */
+:root {
+  --bs-primary: #8b5cf6;
+  --bs-primary-rgb: 139, 92, 246;
+  --bs-primary-light: #c4b5fd;
+  --bs-primary-light-rgb: 196, 181, 253;
+  --bs-primary-dark: #6d28d9;
+  --bs-primary-dark-rgb: 109, 40, 217;
+  --bs-primary-hover: #7c3aed;
+  --bs-primary-hover-rgb: 124, 58, 237;
+
+  --bs-link-color: var(--bs-primary);
+  --bs-link-color-rgb: var(--bs-primary-rgb);
+  --bs-link-hover-color: var(--bs-primary-dark);
+  --bs-link-hover-color-rgb: var(--bs-primary-dark-rgb);
+
+  .nav-pills {
+    --bs-nav-pills-link-active-bg: var(--bs-primary);
+  }
+
+  .btn-primary {
+    --bs-btn-bg: var(--bs-primary);
+    --bs-btn-border-color: var(--bs-primary-dark);
+    --bs-btn-hover-bg: var(--bs-primary-hover);
+    --bs-btn-hover-border-color: var(--bs-primary-dark);
+    --bs-btn-active-bg: var(--bs-primary-dark);
+    --bs-btn-active-border-color: var(--bs-primary-dark);
+    --bs-btn-disabled-bg: var(--bs-primary-light);
+    --bs-btn-disabled-border-color: var(--bs-primary-light);
+  }
+}
+
+.text-primary-dark {
+  color: var(--bs-primary-dark) !important;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+}
+
+header {
+  padding: 15px 20px;
+  text-align: center;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: white;
+  text-decoration: none;
+}
+
+.logo img {
+  height: 70px;
+  width: auto;
+}
+
+nav a {
+  font-size: 1.1rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+nav a:hover {
+  text-decoration: underline;
+}
+
+main {
+  min-height: calc(100vh - 234px);
+}
+
+footer {
+  background-color: var(--bs-primary);
+  color: white;
+  text-align: center;
+  padding: 15px;
+}
+
+footer p {
+  margin: 0;
+}
+
+form {
+  max-width: 500px;
+  margin: auto;
+  background: white;
+  padding: 40px 20px;
+  border-radius: 12px;
+  border: 1px solid #ddd;
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.1);
+}
+
+th,
+td {
+  padding: 10px;
+  border: 1px solid #ddd;
+}
+
+.card-img-top {
+  height: 350px;
+  object-fit: contain;
+  object-position: center;
+}
+.order-card {
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  background: #f9f9f9;
+}
+
+.order-card h5 {
+  margin-top: 0;
+}
+
+/* max md media query */
+@media (max-width: 991px) {
+  main {
+    min-height: calc(100vh - 454px);
+  }
+  .card-img-top {
+    height: 250px;
+  }
+}

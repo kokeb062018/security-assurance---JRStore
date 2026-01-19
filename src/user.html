@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="author" content="Jorge Rodriguez Serna" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>User Dashboard - JRStore</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <script
+      src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"
+      integrity="sha384-MrcW6ZMFYlzcLA8Nl+NtUVF0sA7MsXsP1UyJoMp4YLEuNSfAP+JcXn/tWtIaxVXM"
+      crossorigin="anonymous"
+    ></script>
+  </head>
+  <body>
+    <header>
+      <div
+        class="container d-flex flex-column flex-lg-row justify-content-between align-items-center py-3"
+      >
+        <a href="index.html" class="logo">
+          <img src="images/logo.png" alt="JRStore Logo" />
+        </a>
+        <nav id="navbar" class="d-flex flex-column flex-lg-row gap-3">
+          <a href="index.html">Home</a>
+          <a href="about.html">About</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container my-4">
+      <h1 class="text-primary-dark">User Dashboard</h1>
+
+      <!-- User Information Card -->
+      <section id="userInfo" class="mb-4">
+        <div id="userInfoCard"></div>
+        <div id="userInfoLoading" class="text-center">
+          <p>Loading user information...</p>
+        </div>
+        <div
+          id="userInfoError"
+          class="d-none alert alert-danger"
+          role="alert"
+        ></div>
+      </section>
+
+      <hr />
+
+      <!-- Orders Section -->
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4>Your Orders</h4>
+        <div>
+          <label for="orderStatusFilter" class="form-label me-2">Filter:</label>
+          <select
+            id="orderStatusFilter"
+            class="form-select d-inline-block"
+            style="width: auto"
+          >
+            <option value="all">All Orders</option>
+            <option value="pending">Pending</option>
+            <option value="processing">Processing</option>
+            <option value="shipped">Shipped</option>
+            <option value="delivered">Delivered</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+      </div>
+
+      <section id="userOrders">
+        <div id="ordersContainer"></div>
+        <div id="ordersLoading" class="text-center">
+          <p>Loading your orders...</p>
+        </div>
+        <div
+          id="ordersError"
+          class="d-none alert alert-danger"
+          role="alert"
+        ></div>
+      </section>
+    </main>
+
+    <footer>
+      <p>&copy; 2025 JRStore</p>
+    </footer>
+
+    <script src="js/security-utils.js"></script>
+    <script src="js/account.js"></script>
+    <script>
+      const USERS_API_URL = "./php/api/users.php";
+      const ORDERS_API_URL = "./php/api/orders.php";
+      let allOrders = [];
+
+      async function loadUserInfo() {
+        SecurityUtils.hideElement("userInfoError");
+        SecurityUtils.showElement("userInfoLoading");
+
+        try {
+          const response = await SecurityUtils.safeApiRequest(
+            USERS_API_URL + "?action=me",
+            { method: "GET" },
+            false
+          );
+
+          SecurityUtils.hideElement("userInfoLoading");
+
+          if (!response.success) {
+            if (response.status === 401) {
+              SecurityUtils.removeSessionData("user");
+              alert("Session expired. Please log in again.");
+              window.location.href = "login.html";
+              return;
+            }
+
+            showUserInfoError(
+              response.data.error || "Failed to load user information"
+            );
+            return;
+          }
+
+          const user = response.data;
+          SecurityUtils.setSessionData("user", user);
+          displayUserInfo(user);
+        } catch (err) {
+          console.error("Error loading user info:", err);
+          SecurityUtils.hideElement("userInfoLoading");
+          showUserInfoError("Error connecting to server");
+        }
+      }
+
+      function displayUserInfo(user) {
+        const userInfoCard = document.getElementById("userInfoCard");
+
+        // Safely escape user data
+        const safeName = SecurityUtils.escapeHtml(user.name);
+        const safeEmail = SecurityUtils.escapeHtml(user.email);
+        const safeCreatedAt = user.created_at
+          ? SecurityUtils.escapeHtml(user.created_at)
+          : "N/A";
+
+        // Verification badge
+        const verifiedBadge = user.verified
+          ? '<span class="badge bg-success ms-2">Verified</span>'
+          : '<span class="badge bg-warning ms-2">Not Verified</span>';
+
+        // 2FA badge
+        const twoFABadge = user["2fa_enabled"]
+          ? '<span class="badge bg-info ms-2">2FA Enabled</span>'
+          : "";
+
+        userInfoCard.innerHTML = `
+          <div class="card">
+            <div class="card-body">
+              <h5 class="card-title">Welcome, ${safeName}!${verifiedBadge}${twoFABadge}</h5>
+              <div class="row mt-3">
+                <p class="mb-2"><strong>Email:</strong> ${safeEmail}</p>
+                <p class="mb-2"><strong>Member since:</strong> ${safeCreatedAt}</p>
+              </div>
+              <div class="mt-3">
+                <a href="index.html" class="btn btn-primary">Browse Products</a>
+                <a href="cart.html" class="btn btn-secondary">View Cart</a>
+                ${
+                  user.is_admin
+                    ? '<a href="admin-orders.html" class="btn btn-success">Admin Panel</a>'
+                    : ""
+                }
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      async function loadUserOrders() {
+        SecurityUtils.hideElement("ordersError");
+        SecurityUtils.showElement("ordersLoading");
+
+        try {
+          const response = await SecurityUtils.safeApiRequest(
+            ORDERS_API_URL + "?action=list",
+            { method: "GET" },
+            false // No CSRF for GET
+          );
+
+          SecurityUtils.hideElement("ordersLoading");
+
+          if (!response.success) {
+            showOrdersError(response.data.error || "Failed to load orders");
+            return;
+          }
+
+          allOrders = response.data;
+          displayOrders(allOrders);
+        } catch (err) {
+          console.error("Error loading orders:", err);
+          SecurityUtils.hideElement("ordersLoading");
+          showOrdersError("Error connecting to server");
+        }
+      }
+
+      function displayOrders(orders) {
+        const ordersContainer = document.getElementById("ordersContainer");
+        ordersContainer.innerHTML = "";
+
+        if (!orders || orders.length === 0) {
+          ordersContainer.innerHTML = `
+            <div class="text-center my-4">
+              <p class="mb-3">You haven't placed any orders yet.</p>
+              <a href="index.html" class="btn btn-primary">Start Shopping</a>
+            </div>
+          `;
+          return;
+        }
+
+        orders.forEach((order) => {
+          const div = document.createElement("div");
+          div.classList.add("card", "mb-3", "order-card");
+
+          // Safely escape data
+          const safeAddress = SecurityUtils.escapeHtml(order.shipping_address);
+          const safePaymentMethod = SecurityUtils.escapeHtml(
+            order.payment_method
+          );
+          const safeStatus = SecurityUtils.escapeHtml(order.status);
+          const safeCreatedAt = SecurityUtils.escapeHtml(order.created_at);
+
+          // Status badge color
+          const statusColors = {
+            pending: "warning",
+            processing: "info",
+            shipped: "primary",
+            delivered: "success",
+            cancelled: "danger",
+          };
+          const statusBadge = statusColors[order.status] || "secondary";
+
+          // Build items list safely
+          let itemsHtml = '<p class="text-muted">No items</p>';
+          if (order.items && order.items.length > 0) {
+            itemsHtml = '<ul class="list-unstyled">';
+            order.items.forEach((item) => {
+              const safeName = SecurityUtils.escapeHtml(item.name);
+              const safeQty = parseInt(item.quantity);
+              const safePrice = parseFloat(item.price).toFixed(2);
+              itemsHtml += `
+                <li class="mb-1">
+                  <span class="badge bg-light text-dark">${safeQty}x</span> 
+                  ${safeName} - $${safePrice}
+                </li>
+              `;
+            });
+            itemsHtml += "</ul>";
+          }
+
+          // Status tracking info
+          let trackingInfo = "";
+          if (order.status === "shipped" || order.status === "delivered") {
+            trackingInfo = `
+              <div class="alert alert-${statusBadge} mt-2">
+                <small>
+                  ${
+                    order.status === "shipped"
+                      ? "Your order is on the way!"
+                      : "Your order has been delivered."
+                  }
+                </small>
+              </div>
+            `;
+          }
+
+          div.innerHTML = `
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-start mb-3">
+                <h5 class="card-title mb-0">Order #${parseInt(order.id)}</h5>
+                <span class="badge bg-${statusBadge}">${safeStatus.toUpperCase()}</span>
+              </div>
+
+              <div class="row mb-3">
+                <div class="col-md-6">
+                  <p class="mb-1"><strong>Subtotal:</strong> $${parseFloat(
+                    order.sub_total
+                  ).toFixed(2)}</p>
+                  <p class="mb-1"><strong>GST:</strong> $${parseFloat(
+                    order.gst
+                  ).toFixed(2)}</p>
+                  <p class="mb-1"><strong>Total:</strong> $${parseFloat(
+                    order.total
+                  ).toFixed(2)}</p>
+                </div>
+                <div class="col-md-6">
+                  <p class="mb-1"><strong>Payment Method:</strong> ${safePaymentMethod}</p>
+                  <p class="mb-1"><strong>Order Date:</strong> ${safeCreatedAt}</p>
+                  ${
+                    order.updated_at !== order.created_at
+                      ? `<p class="mb-1"><strong>Last Update:</strong> ${SecurityUtils.escapeHtml(
+                          order.updated_at
+                        )}</p>`
+                      : ""
+                  }
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <p class="mb-1"><strong>Shipping Address:</strong></p>
+                <p class="text-muted small mb-0">${safeAddress}</p>
+              </div>
+
+              ${trackingInfo}
+
+              <div class="mt-3">
+                <button class="btn btn-sm btn-outline-primary" type="button" 
+                        data-bs-toggle="collapse" data-bs-target="#items-${parseInt(
+                          order.id
+                        )}">
+                  View Items (${order.items ? order.items.length : 0})
+                </button>
+              </div>
+
+              <div class="collapse mt-3" id="items-${parseInt(order.id)}">
+                <h6>Order Items:</h6>
+                ${itemsHtml}
+              </div>
+            </div>
+          `;
+
+          ordersContainer.appendChild(div);
+        });
+      }
+
+      function filterOrders() {
+        const filterValue = document.getElementById("orderStatusFilter").value;
+
+        let filteredOrders = allOrders;
+        if (filterValue !== "all") {
+          filteredOrders = allOrders.filter(
+            (order) => order.status === filterValue
+          );
+        }
+
+        displayOrders(filteredOrders);
+      }
+
+      function showUserInfoError(message) {
+        SecurityUtils.setTextContent("userInfoError", message);
+        SecurityUtils.showElement("userInfoError");
+      }
+
+      function showOrdersError(message) {
+        SecurityUtils.setTextContent("ordersError", message);
+        SecurityUtils.showElement("ordersError");
+      }
+
+      document
+        .getElementById("orderStatusFilter")
+        .addEventListener("change", filterOrders);
+
+      document.addEventListener("DOMContentLoaded", async () => {
+        const user = SecurityUtils.getSessionData("user");
+        if (!user) {
+          alert("Please log in to access your dashboard.");
+          window.location.href = "login.html";
+          return;
+        }
+
+        await loadUserInfo();
+        await loadUserOrders();
+      });
+    </script>
+  </body>
+</html>

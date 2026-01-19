@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="author" content="Jorge Rodriguez Serna" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Checkout - JRStore</title>
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <header>
+      <div
+        class="container d-flex flex-column flex-lg-row justify-content-between align-items-center py-3"
+      >
+        <a href="index.html" class="logo">
+          <img src="images/logo.png" alt="JRStore Logo" />
+        </a>
+        <nav id="navbar" class="d-flex flex-column flex-lg-row gap-3">
+          <a href="index.html">Home</a>
+          <a href="about.html">About</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container my-4">
+      <!-- Breadcrumb -->
+      <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+          <li class="breadcrumb-item"><a href="index.html">Home</a></li>
+          <li class="breadcrumb-item"><a href="cart.html">Cart</a></li>
+          <li class="breadcrumb-item active" aria-current="page">Checkout</li>
+        </ol>
+      </nav>
+
+      <!-- Progress Steps -->
+      <div class="row mb-4">
+        <div class="col-12">
+          <div
+            class="d-flex justify-content-between align-items-center progress-steps"
+          >
+            <div class="step completed">
+              <div class="step-icon">✓</div>
+              <div class="step-label">Cart</div>
+            </div>
+            <div class="step-line completed"></div>
+            <div class="step active">
+              <div class="step-icon">2</div>
+              <div class="step-label">Checkout</div>
+            </div>
+            <div class="step-line"></div>
+            <div class="step">
+              <div class="step-icon">3</div>
+              <div class="step-label">Complete</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <!-- Checkout Form -->
+        <div class="col-lg-7">
+          <form id="checkoutForm">
+            <h2 class="mb-4">Checkout</h2>
+
+            <!-- Contact Information -->
+            <div class="card mb-4">
+              <div class="card-body">
+                <h5 class="card-title mb-3">Contact Information</h5>
+                <div class="mb-3">
+                  <label class="form-label" for="customerName">Full Name</label>
+                  <input
+                    type="text"
+                    class="form-control"
+                    id="customerName"
+                    required
+                    placeholder="John Doe"
+                    disabled
+                  />
+                  <small class="text-muted">Logged in user information</small>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label" for="customerEmail">Email</label>
+                  <input
+                    type="email"
+                    class="form-control"
+                    id="customerEmail"
+                    required
+                    placeholder="john@example.com"
+                    disabled
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- Shipping Address -->
+            <div class="card mb-4">
+              <div class="card-body">
+                <h5 class="card-title mb-3">Shipping Address</h5>
+                <div class="mb-3">
+                  <label class="form-label" for="address">
+                    Complete Address <span class="text-danger">*</span>
+                  </label>
+                  <textarea
+                    class="form-control"
+                    id="address"
+                    required
+                    minlength="10"
+                    maxlength="500"
+                    rows="4"
+                    placeholder="Street address, apartment, suite, city, state, ZIP code"
+                  ></textarea>
+                  <div
+                    class="d-flex justify-content-between align-items-center mt-1"
+                  >
+                    <small class="text-muted" id="addressHelper">
+                      Address must be between 10 and 500 characters
+                    </small>
+                    <small class="text-muted" id="charCount">0/500</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Payment Method -->
+            <div class="card mb-4">
+              <div class="card-body">
+                <h5 class="card-title mb-3">Payment Method</h5>
+                <div class="mb-3">
+                  <label class="form-label" for="paymentMethod">
+                    Select Payment Method <span class="text-danger">*</span>
+                  </label>
+                  <select class="form-select" id="paymentMethod" required>
+                    <option selected disabled value="">
+                      Choose a payment method
+                    </option>
+                    <option value="Credit Card">Credit Card</option>
+                    <option value="PayPal">PayPal</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                    <option value="Cash on Delivery">Cash on Delivery</option>
+                  </select>
+                </div>
+
+                <!-- Payment Method Info -->
+                <div class="alert alert-info d-none" id="paymentInfo">
+                  <small id="paymentInfoText"></small>
+                </div>
+              </div>
+            </div>
+
+            <!-- Form Message -->
+            <div
+              id="checkoutMessage"
+              class="alert d-none mb-3"
+              role="alert"
+            ></div>
+
+            <!-- Action Buttons -->
+            <div class="d-flex gap-2 justify-content-between mb-4">
+              <a href="cart.html" class="btn btn-outline-secondary">
+                ← Back to Cart
+              </a>
+              <button class="btn btn-primary" type="submit" id="submitButton">
+                <span id="submitButtonText">Place Order</span>
+                <span
+                  class="spinner-border spinner-border-sm d-none ms-2"
+                  id="submitSpinner"
+                  role="status"
+                ></span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Order Summary -->
+        <div class="col-lg-5">
+          <div class="card sticky-top" style="top: 20px">
+            <div class="card-body">
+              <h5 class="card-title mb-4">Order Summary</h5>
+
+              <!-- Cart Items -->
+              <div id="orderItems">
+                <div class="text-center py-3">
+                  <div
+                    class="spinner-border spinner-border-sm text-primary"
+                    role="status"
+                  >
+                    <span class="visually-hidden">Loading...</span>
+                  </div>
+                  <p class="small mt-2 mb-0">Loading cart...</p>
+                </div>
+              </div>
+
+              <hr />
+
+              <!-- Order Totals -->
+              <div class="d-flex justify-content-between mb-2">
+                <span>Subtotal:</span>
+                <span id="orderSubtotal">$0.00</span>
+              </div>
+              <div class="d-flex justify-content-between mb-2">
+                <span>Shipping:</span>
+                <span id="orderShipping" class="text-success">FREE</span>
+              </div>
+              <div class="d-flex justify-content-between mb-2">
+                <span>GST (10%):</span>
+                <span id="orderTax">$0.00</span>
+              </div>
+              <hr />
+              <div class="d-flex justify-content-between mb-3">
+                <strong>Total:</strong>
+                <strong class="text-primary h5 mb-0" id="orderTotal"
+                  >$0.00</strong
+                >
+              </div>
+
+              <!-- Security Badge -->
+              <div class="alert alert-success text-center mb-0">
+                <small>
+                  <strong>Secure Checkout</strong><br />
+                  Your information is protected
+                </small>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Success Modal -->
+    <div class="modal fade" id="successModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-body text-center p-4">
+            <div class="mb-3">
+              <svg
+                width="80"
+                height="80"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                class="text-success"
+              >
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+              </svg>
+            </div>
+            <h4 class="mb-2">Order Placed Successfully!</h4>
+            <p class="text-muted mb-3" id="orderSuccessMessage"></p>
+            <button type="button" class="btn btn-primary" id="viewOrderBtn">
+              View Order
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      <p>&copy; 2025 JRStore</p>
+    </footer>
+
+    <script
+      src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"
+      integrity="sha384-MrcW6ZMFYlzcLA8Nl+NtUVF0sA7MsXsP1UyJoMp4YLEuNSfAP+JcXn/tWtIaxVXM"
+      crossorigin="anonymous"
+    ></script>
+    <script src="js/security-utils.js"></script>
+    <script src="js/account.js"></script>
+    <script>
+      const ORDER_API_URL = "./php/api/orders.php";
+      const CART_API_URL = "./php/api/cart.php";
+      const TAX_RATE = 0.1;
+      const FREE_SHIPPING_THRESHOLD = 50;
+      let successModal = null;
+
+      async function loadCartSummary() {
+        try {
+          const response = await SecurityUtils.safeApiRequest(
+            CART_API_URL,
+            {
+              method: "GET",
+            },
+            false,
+          );
+
+          if (!response.success) {
+            document.getElementById("orderItems").innerHTML = `
+              <p class="text-center text-muted">Unable to load cart</p>
+            `;
+            return;
+          }
+
+          const cart = response.data;
+
+          if (!cart || cart.length === 0) {
+            document.getElementById("orderItems").innerHTML = `
+              <p class="text-center text-muted">Your cart is empty</p>
+              <a href="index.html" class="btn btn-primary btn-sm w-100 mt-2">Start Shopping</a>
+            `;
+            SecurityUtils.setButtonState("submitButton", true);
+            return;
+          }
+
+          displayCartItems(cart);
+          calculateOrderTotals(cart);
+        } catch (err) {
+          console.error("Error loading cart:", err);
+        }
+      }
+
+      function displayCartItems(cart) {
+        const container = document.getElementById("orderItems");
+        let html = '<div class="order-items-list">';
+
+        cart.forEach((item) => {
+          const safeName = SecurityUtils.escapeHtml(item.name);
+          const itemSubtotal = parseFloat(item.price) * parseInt(item.quantity);
+
+          html += `
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <div class="flex-grow-1">
+                <small class="fw-bold">${safeName}</small>
+                <br>
+                <small class="text-muted">Qty: ${parseInt(item.quantity)} × $${parseFloat(item.price).toFixed(2)}</small>
+              </div>
+              <small class="fw-bold">$${itemSubtotal.toFixed(2)}</small>
+            </div>
+          `;
+        });
+
+        html += "</div>";
+        container.innerHTML = html;
+      }
+
+      function calculateOrderTotals(cart) {
+        let subtotal = 0;
+
+        cart.forEach((item) => {
+          subtotal += parseFloat(item.price) * parseInt(item.quantity);
+        });
+
+        const shipping = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : 5.99;
+        const tax = subtotal * TAX_RATE;
+        const total = subtotal + shipping + tax;
+
+        SecurityUtils.setTextContent(
+          "orderSubtotal",
+          `$${subtotal.toFixed(2)}`,
+        );
+
+        if (shipping === 0) {
+          SecurityUtils.setTextContent("orderShipping", "FREE");
+          document.getElementById("orderShipping").className = "text-success";
+        } else {
+          SecurityUtils.setTextContent(
+            "orderShipping",
+            `$${shipping.toFixed(2)}`,
+          );
+          document.getElementById("orderShipping").className = "";
+        }
+
+        SecurityUtils.setTextContent("orderTax", `$${tax.toFixed(2)}`);
+        SecurityUtils.setTextContent("orderTotal", `$${total.toFixed(2)}`);
+      }
+
+      function initializeCheckout() {
+        const user = SecurityUtils.getSessionData("user");
+
+        if (!user) {
+          alert("Please log in to proceed with checkout.");
+          window.location.href = "login.html";
+          return;
+        }
+
+        // Populate user information
+        document.getElementById("customerName").value = user.name || "";
+        document.getElementById("customerEmail").value = user.email || "";
+
+        // Load cart summary
+        loadCartSummary();
+      }
+
+      document
+        .getElementById("checkoutForm")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+
+          const user = SecurityUtils.getSessionData("user");
+          if (!user) {
+            alert("Please log in to place an order.");
+            window.location.href = "login.html";
+            return;
+          }
+
+          const paymentMethod = document.getElementById("paymentMethod").value;
+          const address = SecurityUtils.sanitizeInput(
+            document.getElementById("address").value,
+          );
+
+          // Validate inputs
+          if (!paymentMethod) {
+            showMessage("Please select a payment method.", "danger");
+            return;
+          }
+
+          if (address.length < 10 || address.length > 500) {
+            showMessage(
+              "Shipping address must be between 10 and 500 characters.",
+              "danger",
+            );
+            return;
+          }
+
+          // Show loading state
+          SecurityUtils.setButtonState("submitButton", true);
+          document.getElementById("submitButtonText").textContent =
+            "Processing...";
+          document.getElementById("submitSpinner").classList.remove("d-none");
+
+          try {
+            const response = await SecurityUtils.safeApiRequest(
+              `${ORDER_API_URL}?action=create`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  payment_method: paymentMethod,
+                  shipping_address: address,
+                }),
+              },
+            );
+
+            if (response.success) {
+              const data = response.data;
+              showSuccessModal(data.order_id, data.total);
+            } else {
+              const errorMsg = response.data.error || "Failed to place order.";
+              showMessage(errorMsg, "danger");
+              resetSubmitButton();
+            }
+          } catch (err) {
+            console.error("Checkout error:", err);
+            showMessage(
+              "Error connecting to server. Please try again.",
+              "danger",
+            );
+            resetSubmitButton();
+          }
+        });
+
+      function showMessage(message, type) {
+        const messageEl = document.getElementById("checkoutMessage");
+        SecurityUtils.setTextContent("checkoutMessage", message);
+        messageEl.className = `alert alert-${type}`;
+        SecurityUtils.showElement("checkoutMessage");
+        messageEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+
+      function resetSubmitButton() {
+        SecurityUtils.setButtonState("submitButton", false);
+        document.getElementById("submitButtonText").textContent = "Place Order";
+        document.getElementById("submitSpinner").classList.add("d-none");
+      }
+      
+      function showSuccessModal(orderId, total) {
+        const message = `Order #${orderId} • Total: $${parseFloat(total).toFixed(2)}`;
+        SecurityUtils.setTextContent("orderSuccessMessage", message);
+
+        if (!successModal) {
+          successModal = new bootstrap.Modal(
+            document.getElementById("successModal"),
+          );
+        }
+        successModal.show();
+      }
+
+      // View order button handler
+      document.getElementById("viewOrderBtn").addEventListener("click", () => {
+        window.location.href = "user.html";
+      });
+
+      // Character counter for address
+      document.getElementById("address").addEventListener("input", (e) => {
+        const length = e.target.value.length;
+        const helper = document.getElementById("addressHelper");
+        const counter = document.getElementById("charCount");
+
+        SecurityUtils.setTextContent("charCount", `${length}/500`);
+
+        if (length < 10) {
+          helper.textContent = `Please enter at least ${10 - length} more character${10 - length !== 1 ? "s" : ""}`;
+          helper.style.color = "#dc3545";
+        } else if (length > 500) {
+          helper.textContent = "Address is too long";
+          helper.style.color = "#dc3545";
+        } else {
+          helper.textContent = "Address looks good!";
+          helper.style.color = "#198754";
+        }
+      });
+
+      // Payment method info
+      document
+        .getElementById("paymentMethod")
+        .addEventListener("change", (e) => {
+          const infoBox = document.getElementById("paymentInfo");
+          const infoText = document.getElementById("paymentInfoText");
+          const value = e.target.value;
+
+          const paymentInfos = {
+            "Credit Card":
+              "You will be redirected to a secure payment gateway.",
+            PayPal:
+              "You will be redirected to PayPal to complete your payment.",
+            "Bank Transfer":
+              "Bank details will be provided after order confirmation.",
+            "Cash on Delivery":
+              "Pay when you receive your order. Additional fees may apply.",
+          };
+
+          if (value && paymentInfos[value]) {
+            SecurityUtils.setTextContent(
+              "paymentInfoText",
+              paymentInfos[value],
+            );
+            SecurityUtils.showElement("paymentInfo");
+          } else {
+            SecurityUtils.hideElement("paymentInfo");
+          }
+        });
+
+      // Initialize on page load
+      document.addEventListener("DOMContentLoaded", initializeCheckout);
+    </script>
+
+    <style>
+      .progress-steps {
+        padding: 20px 0;
+      }
+
+      .step {
+        text-align: center;
+        flex: 0 0 auto;
+      }
+
+      .step-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: #e9ecef;
+        color: #6c757d;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 8px;
+        font-weight: bold;
+      }
+
+      .step.active .step-icon {
+        background: #0d6efd;
+        color: white;
+      }
+
+      .step.completed .step-icon {
+        background: #198754;
+        color: white;
+      }
+
+      .step-label {
+        font-size: 0.875rem;
+        color: #6c757d;
+      }
+
+      .step.active .step-label {
+        color: #0d6efd;
+        font-weight: 600;
+      }
+
+      .step.completed .step-label {
+        color: #198754;
+      }
+
+      .step-line {
+        flex: 1;
+        height: 2px;
+        background: #e9ecef;
+        margin: 0 10px;
+        align-self: center;
+        margin-bottom: 28px;
+      }
+
+      .step-line.completed {
+        background: #198754;
+      }
+
+      .order-items-list {
+        max-height: 300px;
+        overflow-y: auto;
+      }
+
+      .sticky-top {
+        z-index: 1020;
+      }
+
+      @media (max-width: 991px) {
+        .sticky-top {
+          position: relative !important;
+          margin-top: 2rem;
+        }
+
+        .step-label {
+          font-size: 0.75rem;
+        }
+
+        .step-icon {
+          width: 35px;
+          height: 35px;
+          font-size: 0.875rem;
+        }
+      }
+    </style>
+  </body>
+</html>

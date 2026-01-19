@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="author" content="Group Member Names Here" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Register - JRStore</title>
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <header>
+      <div
+        class="container d-flex flex-column flex-lg-row justify-content-between align-items-center py-3"
+      >
+        <a href="index.html" class="logo">
+          <img src="images/logo.png" alt="JRStore Logo" />
+        </a>
+        <nav id="navbar" class="d-flex flex-column flex-lg-row gap-3">
+          <a href="index.html">Home</a>
+          <a href="about.html">About</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container my-4">
+      <!-- Registration Form -->
+      <form id="registerForm" novalidate class="d-flex flex-column gap-3">
+        <h1 class="text-center text-primary-dark">Register</h1>
+
+        <div>
+          <label class="form-label" for="fullName">Full Name:</label>
+          <input
+            class="form-control"
+            type="text"
+            id="fullName"
+            name="fullName"
+            required
+          />
+        </div>
+
+        <div>
+          <label class="form-label" for="email">Email:</label>
+          <input
+            class="form-control"
+            type="email"
+            id="email"
+            name="email"
+            required
+          />
+        </div>
+
+        <div>
+          <label class="form-label" for="password">Password:</label>
+          <input
+            class="form-control"
+            type="password"
+            id="password"
+            name="password"
+            minlength="6"
+            required
+          />
+        </div>
+
+        <div>
+          <label class="form-label" for="confirmPassword">Confirm Password:</label>
+          <input
+            class="form-control"
+            type="password"
+            id="confirmPassword"
+            name="confirmPassword"
+            minlength="6"
+            required
+          />
+        </div>
+
+        <button class="btn btn-primary" type="submit">Register</button>
+        <p class="d-none mb-0" id="formMessage"></p>
+        <p class="text-center mb-0">Already have an account? <a href="login.html">Login here</a></p>
+      </form>
+
+      <!-- Email Verification Form -->
+      <form id="verificationForm" class="d-none d-flex flex-column gap-3">
+        <h1 class="text-center text-primary-dark">Verify Your Email</h1>
+        <div class="text-center p-3" style="background-color: #d1ecf1; border: 1px solid #bee5eb; border-radius: 4px;">
+          <p class="mb-2">A verification code has been sent to:</p>
+          <strong id="registeredEmail" style="font-size: 18px;"></strong>
+        </div>
+        <p class="text-center">Please enter the 6-digit code to verify your email and activate your account.</p>
+        <div>
+          <label class="form-label" for="verificationCode">Enter 6-digit code:</label>
+          <input 
+            class="form-control text-center" 
+            type="text" 
+            id="verificationCode" 
+            maxlength="6" 
+            pattern="[0-9]{6}" 
+            required 
+            style="font-size: 24px; letter-spacing: 8px;"
+          />
+        </div>
+        <button class="btn btn-primary" type="submit" id="verifyButton">Verify Email</button>
+        <button class="btn btn-secondary" type="button" id="resendButton">Resend Code</button>
+        <p id="verificationMessage" class="d-none mb-0"></p>
+        <div class="text-center">
+          <small class="text-muted">Code expires in 15 minutes</small>
+        </div>
+      </form>
+
+      <!-- Success Message -->
+      <div id="successMessage" class="d-none text-center">
+        <div class="p-4" style="background-color: #d4edda; border: 1px solid #c3e6cb; border-radius: 4px;">
+          <h2 style="color: #155724;">✓ Email Verified Successfully!</h2>
+          <p class="mb-3">Your account has been activated. You can now login.</p>
+          <a href="login.html" class="btn btn-primary">Go to Login</a>
+        </div>
+      </div>
+    </main>
+
+    <footer>
+      <p>&copy; 2025 JRStore</p>
+    </footer>
+
+    <script src="js/security-utils.js"></script>
+    <script>
+      const API_URL = "./php/api/users.php";
+      let registeredEmail = null;
+
+      function showSection(sectionId) {
+        SecurityUtils.hideElement("registerForm");
+        SecurityUtils.hideElement("verificationForm");
+        SecurityUtils.hideElement("successMessage");
+        SecurityUtils.showElement(sectionId);
+      }
+
+      // Register Form Handler
+      document.getElementById("registerForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const name = SecurityUtils.sanitizeInput(document.getElementById("fullName").value);
+        const email = SecurityUtils.sanitizeInput(document.getElementById("email").value);
+        const password = document.getElementById("password").value;
+        const confirm = document.getElementById("confirmPassword").value;
+
+        // Validate password match
+        if (password !== confirm) {
+          SecurityUtils.displayMessage("formMessage", "Passwords do not match.", "red");
+          return;
+        }
+
+        // Validate email format
+        if (!SecurityUtils.validateEmail(email)) {
+          SecurityUtils.displayMessage("formMessage", "Invalid email format.", "red");
+          return;
+        }
+
+        SecurityUtils.hideElement("formMessage");
+
+        const response = await SecurityUtils.safeApiRequest(API_URL + "?action=register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, email, password }),
+        });
+
+        const data = response.data;
+
+        if (response.success || response.status === 201) {
+          if (data.requires_verification) {
+            // Show verification form
+            registeredEmail = email;
+            SecurityUtils.setTextContent("registeredEmail", SecurityUtils.escapeHtml(email));
+            showSection("verificationForm");
+            document.getElementById("verificationCode").focus();
+          } else {
+            SecurityUtils.displayMessage("formMessage", 
+              "Registration successful! Redirecting to login...", "green"
+            );
+
+            setTimeout(() => {
+              window.location.href = "login.html";
+            }, 500);
+          }
+        } else {
+          SecurityUtils.displayMessage("formMessage", 
+            data.error || "Registration failed.", "red"
+          );
+        }
+      });
+
+      // Verification Form Handler
+      document.getElementById("verificationForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const code = SecurityUtils.sanitizeInput(document.getElementById("verificationCode").value);
+
+        if (!registeredEmail) {
+          SecurityUtils.displayMessage("verificationMessage", 
+            "Email not found. Please register again.", "red"
+          );
+          return;
+        }
+
+        // Validate code format
+        if (!SecurityUtils.validateNumericCode(code, 6)) {
+          SecurityUtils.displayMessage("verificationMessage", 
+            "Invalid code format. Please enter 6 digits.", "red"
+          );
+          return;
+        }
+
+        SecurityUtils.hideElement("verificationMessage");
+
+        const response = await SecurityUtils.safeApiRequest(API_URL + "?action=verify-email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: registeredEmail, code }),
+        });
+
+        const data = response.data;
+
+        if (response.success) {
+          showSection("successMessage");
+        } else {
+          SecurityUtils.displayMessage("verificationMessage", 
+            data.error || "Invalid verification code.", "red"
+          );
+        }
+      });
+
+      // Resend Verification Code
+      document.getElementById("resendButton").addEventListener("click", async () => {
+        if (!registeredEmail) {
+          SecurityUtils.displayMessage("verificationMessage", 
+            "Email not found. Please register again.", "red"
+          );
+          return;
+        }
+
+        const response = await SecurityUtils.safeApiRequest(API_URL + "?action=resend-verification", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: registeredEmail }),
+        });
+
+        const data = response.data;
+        SecurityUtils.displayMessage("verificationMessage", 
+          data.message || data.error, 
+          response.success ? "green" : "orange"
+        );
+
+        // Clear message after 5 seconds
+        setTimeout(() => {
+          SecurityUtils.hideElement("verificationMessage");
+        }, 5000);
+      });
+    </script>
+    <script src="js/account.js"></script>
+  </body>
+</html>

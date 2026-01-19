@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Your Cart - My Online Store</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Review your shopping cart and proceed to checkout">
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <header>
+      <div
+        class="container d-flex flex-column flex-lg-row justify-content-between align-items-center py-3"
+      >
+        <a href="index.html" class="logo">
+          <img src="images/logo.png" alt="Store Logo" />
+          <h2 class="mb-0">My Online Store</h2>
+        </a>
+        <nav id="navbar" class="d-flex flex-column flex-lg-row gap-3">
+          <a href="index.html">Home</a>
+          <a href="about.html">About</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container my-4">
+      <!-- Breadcrumb -->
+      <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+          <li class="breadcrumb-item"><a href="index.html">Home</a></li>
+          <li class="breadcrumb-item active" aria-current="page">Shopping Cart</li>
+        </ol>
+      </nav>
+
+      <div class="row">
+        <div class="col-lg-8">
+          <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="mb-0">Shopping Cart</h1>
+            <span class="badge bg-primary" id="itemCount">0 items</span>
+          </div>
+
+          <!-- Cart Items Container -->
+          <div id="cartContents">
+            <div class="text-center py-5">
+              <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+              </div>
+              <p class="mt-2">Loading cart...</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Order Summary Sidebar -->
+        <div class="col-lg-4">
+          <div class="card sticky-top" style="top: 20px;">
+            <div class="card-body">
+              <h5 class="card-title mb-4">Order Summary</h5>
+              
+              <div class="d-flex justify-content-between mb-2">
+                <span>Subtotal:</span>
+                <span id="subtotalAmount">$0.00</span>
+              </div>
+              
+              <div class="d-flex justify-content-between mb-2">
+                <span>Shipping:</span>
+                <span class="text-success" id="shippingAmount">FREE</span>
+              </div>
+              
+              <div class="d-flex justify-content-between mb-2">
+                <span>GST (estimated):</span>
+                <span id="taxAmount">$0.00</span>
+              </div>
+              
+              <hr>
+              
+              <div class="d-flex justify-content-between mb-4">
+                <strong>Total:</strong>
+                <strong class="text-primary h5 mb-0" id="totalAmount">$0.00</strong>
+              </div>
+
+              <div class="d-grid gap-2">
+                <a href="checkout.html" class="btn btn-primary btn-lg d-none" id="checkoutBtn">
+                  Proceed to Checkout
+                </a>
+                <a href="index.html" class="btn btn-outline-secondary">
+                  Continue Shopping
+                </a>
+              </div>
+
+              <!-- Promo Code -->
+              <div class="mt-4">
+                <div class="input-group">
+                  <input 
+                    type="text" 
+                    class="form-control" 
+                    placeholder="Promo code"
+                    id="promoCode"
+                    maxlength="20"
+                  >
+                  <button class="btn btn-outline-secondary" type="button" id="applyPromoBtn">
+                    Apply
+                  </button>
+                </div>
+                <small class="text-muted d-none" id="promoMessage"></small>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Toast Notification -->
+    <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
+      <div id="cartToast" class="toast hide" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="toast-header" id="toastHeader">
+          <strong class="me-auto" id="toastTitle">Notification</strong>
+          <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+        <div class="toast-body" id="toastMessage"></div>
+      </div>
+    </div>
+
+    <footer>
+      <p>&copy; 2025 JRStore</p>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"
+      integrity="sha384-MrcW6ZMFYlzcLA8Nl+NtUVF0sA7MsXsP1UyJoMp4YLEuNSfAP+JcXn/tWtIaxVXM"
+      crossorigin="anonymous"></script>
+    <script src="js/security-utils.js"></script>
+    <script src="js/account.js"></script>
+    <script>
+      const API_URL = "./php/api/cart.php";
+      const TAX_RATE = 0.10;
+      const FREE_SHIPPING_THRESHOLD = 50;
+      let toastInstance = null;
+
+      async function loadCart() {
+        const cartContainer = document.getElementById("cartContents");
+
+        try {
+          const response = await SecurityUtils.safeApiRequest(API_URL, {
+            method: "GET",
+          }, false); // Don't include CSRF for GET
+
+          if (!response.success) {
+            if (response.status === 401) {
+              showEmptyCart("Please log in to view your cart.", true);
+              return;
+            }
+            showEmptyCart("Error loading cart. Please try again.");
+            return;
+          }
+
+          const cart = response.data;
+
+          if (!cart || cart.length === 0) {
+            showEmptyCart();
+            updateOrderSummary(0, 0, 0);
+            return;
+          }
+
+          displayCartItems(cart);
+          calculateTotals(cart);
+
+        } catch (err) {
+          console.error("Error loading cart:", err);
+          showEmptyCart("Error loading cart. Please try again.");
+        }
+      }
+
+      function displayCartItems(cart) {
+        const cartContainer = document.getElementById("cartContents");
+        let html = '';
+
+        cart.forEach((item, index) => {
+          const safeName = SecurityUtils.escapeHtml(item.name);
+          const safeImage = SecurityUtils.escapeHtml(item.image || 'images/placeholder.jpg');
+          const safeCategory = SecurityUtils.escapeHtml(item.category || 'Product');
+          const itemPrice = parseFloat(item.price);
+          const itemQty = parseInt(item.quantity);
+          const itemSubtotal = itemPrice * itemQty;
+
+          html += `
+            <div class="card mb-3 cart-item" data-cart-id="${parseInt(item.id)}">
+              <div class="card-body">
+                <div class="row align-items-center">
+                  <div class="col-md-2 text-center mb-3 mb-md-0">
+                    <img src="${safeImage}" alt="${safeName}" class="img-fluid rounded" style="max-height: 80px;">
+                  </div>
+                  <div class="col-md-4 mb-3 mb-md-0">
+                    <h6 class="mb-1">${safeName}</h6>
+                    <small class="text-muted">${safeCategory}</small>
+                  </div>
+                  <div class="col-md-2 mb-2 mb-md-0">
+                    <div class="input-group input-group-sm">
+                      <button class="btn btn-outline-secondary" type="button" onclick="updateQuantity(${parseInt(item.id)}, ${itemQty - 1})">
+                        <span>−</span>
+                      </button>
+                      <input type="number" class="form-control text-center" value="${itemQty}" min="1" max="100" readonly>
+                      <button class="btn btn-outline-secondary" type="button" onclick="updateQuantity(${parseInt(item.id)}, ${itemQty + 1})">
+                        <span>+</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="col-md-2 mb-2 mb-md-0 text-center">
+                    <p class="mb-0"><strong>$${itemSubtotal.toFixed(2)}</strong></p>
+                    <small class="text-muted">$${itemPrice.toFixed(2)} each</small>
+                  </div>
+                  <div class="col-md-2 text-center">
+                    <button class="btn btn-outline-danger btn-sm" onclick="removeFromCart(${parseInt(item.id)}, '${safeName}')">
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        });
+
+        // Add clear cart button
+        html += `
+          <div class="text-end mt-3">
+            <button class="btn btn-outline-danger" onclick="clearCart()">
+              Clear Cart
+            </button>
+          </div>
+        `;
+
+        cartContainer.innerHTML = html;
+        updateItemCount(cart.length);
+      }
+
+      function showEmptyCart(message = null, showLogin = false) {
+        const cartContainer = document.getElementById("cartContents");
+        
+        let loginBtn = '';
+        if (showLogin) {
+          loginBtn = '<a href="login.html" class="btn btn-primary mt-2">Login</a>';
+        }
+
+        cartContainer.innerHTML = `
+          <div class="text-center py-5">
+            <div class="mb-4">
+              <svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" class="text-muted">
+                <circle cx="9" cy="21" r="1"></circle>
+                <circle cx="20" cy="21" r="1"></circle>
+                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+              </svg>
+            </div>
+            <h3 class="mb-2">${message || 'Your cart is empty'}</h3>
+            <p class="text-muted mb-3">Add some products to get started!</p>
+            <a href="index.html" class="btn btn-primary">Start Shopping</a>
+            ${loginBtn}
+          </div>
+        `;
+        
+        updateItemCount(0);
+        SecurityUtils.hideElement("checkoutBtn");
+      }
+
+      function calculateTotals(cart) {
+        let subtotal = 0;
+
+        cart.forEach(item => {
+          subtotal += parseFloat(item.price) * parseInt(item.quantity);
+        });
+
+        const shipping = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : 5.99;
+        const tax = subtotal * TAX_RATE;
+        const total = subtotal + shipping + tax;
+
+        updateOrderSummary(subtotal, shipping, tax, total);
+      }
+
+      function updateOrderSummary(subtotal, shipping = 0, tax = 0, total = 0) {
+        SecurityUtils.setTextContent("subtotalAmount", `$${subtotal.toFixed(2)}`);
+        
+        if (shipping === 0 && subtotal > 0) {
+          SecurityUtils.setTextContent("shippingAmount", "FREE");
+          document.getElementById("shippingAmount").className = "text-success";
+        } else if (subtotal > 0) {
+          SecurityUtils.setTextContent("shippingAmount", `$${shipping.toFixed(2)}`);
+          document.getElementById("shippingAmount").className = "";
+        } else {
+          SecurityUtils.setTextContent("shippingAmount", "FREE");
+        }
+        
+        SecurityUtils.setTextContent("taxAmount", `$${tax.toFixed(2)}`);
+        SecurityUtils.setTextContent("totalAmount", `$${total.toFixed(2)}`);
+
+        // Show/hide checkout button
+        if (subtotal > 0) {
+          SecurityUtils.showElement("checkoutBtn");
+        } else {
+          SecurityUtils.hideElement("checkoutBtn");
+        }
+      }
+
+      function updateItemCount(count) {
+        const text = count === 1 ? '1 item' : `${count} items`;
+        SecurityUtils.setTextContent("itemCount", text);
+      }
+
+      async function updateQuantity(cartId, newQty) {
+        if (newQty < 1 || newQty > 100) {
+          showToast("Quantity must be between 1 and 100", "warning");
+          return;
+        }
+
+        try {
+          const response = await SecurityUtils.safeApiRequest(API_URL, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              cart_id: cartId,
+              quantity: newQty
+            }),
+          });
+
+          if (response.success) {
+            loadCart(); // Reload cart to update totals
+          } else {
+            showToast(response.data.error || "Failed to update quantity", "error");
+          }
+        } catch (err) {
+          console.error("Error updating quantity:", err);
+          showToast("Error updating quantity", "error");
+        }
+      }
+
+      async function removeFromCart(cartId, productName) {
+        if (!confirm(`Remove "${productName}" from your cart?`)) {
+          return;
+        }
+
+        try {
+          const csrfToken = await SecurityUtils.getCSRFToken();
+          
+          const response = await fetch(`${API_URL}?id=${cartId}`, {
+            method: "DELETE",
+            credentials: "include",
+            headers: {
+              "X-CSRF-Token": csrfToken
+            }
+          });
+
+          if (response.ok) {
+            showToast("Item removed from cart", "success");
+            loadCart();
+          } else {
+            const error = await response.json();
+            showToast(error.error || "Failed to remove item", "error");
+          }
+        } catch (err) {
+          console.error("Error removing item:", err);
+          showToast("Error removing item from cart", "error");
+        }
+      }
+
+      async function clearCart() {
+        if (!confirm("Are you sure you want to clear your entire cart?")) {
+          return;
+        }
+
+        try {
+          const csrfToken = await SecurityUtils.getCSRFToken();
+          
+          const response = await fetch(API_URL, {
+            method: "DELETE",
+            credentials: "include",
+            headers: {
+              "X-CSRF-Token": csrfToken
+            }
+          });
+
+          if (response.ok) {
+            showToast("Cart cleared", "success");
+            loadCart();
+          } else {
+            const error = await response.json();
+            showToast(error.error || "Failed to clear cart", "error");
+          }
+        } catch (err) {
+          console.error("Error clearing cart:", err);
+          showToast("Error clearing cart", "error");
+        }
+      }
+
+      function showToast(message, type = "success") {
+        const toastElement = document.getElementById('cartToast');
+        const toastHeader = document.getElementById('toastHeader');
+        const toastTitle = document.getElementById('toastTitle');
+        
+        SecurityUtils.setTextContent('toastMessage', message);
+
+        // Set style based on type
+        if (type === "success") {
+          toastHeader.className = 'toast-header bg-success text-white';
+          SecurityUtils.setTextContent('toastTitle', '✓ Success');
+        } else if (type === "error") {
+          toastHeader.className = 'toast-header bg-danger text-white';
+          SecurityUtils.setTextContent('toastTitle', '✗ Error');
+        } else {
+          toastHeader.className = 'toast-header bg-warning text-dark';
+          SecurityUtils.setTextContent('toastTitle', '⚠ Warning');
+        }
+
+        if (!toastInstance) {
+          toastInstance = new bootstrap.Toast(toastElement);
+        }
+        toastInstance.show();
+      }
+
+      // Promo code handler (placeholder)
+      document.getElementById('applyPromoBtn').addEventListener('click', () => {
+        const promoCode = SecurityUtils.sanitizeInput(
+          document.getElementById('promoCode').value
+        ).toUpperCase();
+
+        if (!promoCode) {
+          SecurityUtils.setTextContent('promoMessage', 'Please enter a promo code');
+          SecurityUtils.showElement('promoMessage');
+          return;
+        }
+
+        // Placeholder - implement promo code logic here
+        SecurityUtils.setTextContent('promoMessage', 'Promo codes coming soon!');
+        SecurityUtils.showElement('promoMessage');
+        setTimeout(() => {
+          SecurityUtils.hideElement('promoMessage');
+        }, 3000);
+      });
+
+      // Load cart when page loads
+      document.addEventListener("DOMContentLoaded", loadCart);
+    </script>
+
+    <style>
+      .cart-item {
+        transition: box-shadow 0.3s ease;
+      }
+
+      .cart-item:hover {
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+      }
+    </style>
+  </body>
+</html>

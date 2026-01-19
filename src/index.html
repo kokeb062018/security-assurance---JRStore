@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="author" content="Group Member Names Here" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Welcome to JRStore - Browse our featured products including Electronics, Home, and Stationery items">
+    <title>JRStore - Home</title>
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <header>
+      <div
+        class="container d-flex flex-column flex-lg-row justify-content-between align-items-center py-3"
+      >
+        <a href="index.html" class="logo">
+          <img src="images/logo.png" alt="JRStore Logo" />
+        </a>
+        <div class="search-container d-none d-lg-block">
+          <input
+            type="text"
+            id="searchBar"
+            class="form-control"
+            placeholder="Search products..."
+            aria-label="Search products"
+            maxlength="100"
+          />
+        </div>
+        <nav id="navbar" class="d-flex flex-column flex-lg-row gap-3">
+          <a href="index.html">Home</a>
+          <a href="about.html">About</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container my-4">
+      <!-- Category Filter -->
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-center mb-4">
+        <h1 id="featured-products">Featured Products</h1>
+        <div class="d-flex gap-2 mt-3 mt-md-0">
+          <select id="categoryFilter" class="form-select" style="width: auto;">
+            <option value="all">All Categories</option>
+            <option value="Electronics">Electronics</option>
+            <option value="Home">Home</option>
+            <option value="Stationery">Stationery</option>
+          </select>
+          <select id="sortBy" class="form-select" style="width: auto;">
+            <option value="default">Sort By</option>
+            <option value="name">Name (A-Z)</option>
+            <option value="priceLow">Price: Low to High</option>
+            <option value="priceHigh">Price: High to Low</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Products Count -->
+      <div class="mb-3">
+        <span class="badge bg-primary">
+          Showing <strong id="productCount">0</strong> products
+        </span>
+      </div>
+
+      <!-- Products Grid -->
+      <section id="product-list" class="row g-3">
+        <div class="col-12 text-center">
+          <p>Loading products...</p>
+        </div>
+      </section>
+
+      <!-- Loading Indicator -->
+      <div id="loadingIndicator" class="d-none text-center my-4">
+        <div class="spinner-border text-primary" role="status">
+          <span class="visually-hidden">Loading...</span>
+        </div>
+        <p class="mt-2">Loading products...</p>
+      </div>
+
+      <!-- Error Message -->
+      <div id="errorMessage" class="d-none alert alert-danger" role="alert"></div>
+    </main>
+
+    <!-- Toast Notification -->
+    <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
+      <div id="cartToast" class="toast hide" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="toast-header" id="toastHeader">
+          <strong class="me-auto" id="toastTitle">Notification</strong>
+          <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+        <div class="toast-body" id="toastMessage"></div>
+      </div>
+    </div>
+
+    <footer>
+      <p>&copy; 2025 JRStore</p>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"
+      integrity="sha384-MrcW6ZMFYlzcLA8Nl+NtUVF0sA7MsXsP1UyJoMp4YLEuNSfAP+JcXn/tWtIaxVXM"
+      crossorigin="anonymous"></script>
+    <script src="js/security-utils.js"></script>
+    <script src="js/account.js"></script>
+    <script>
+      const PRODUCTS_API_URL = "./php/api/products.php";
+      const CART_API_URL = "./php/api/cart.php";
+      let allProducts = [];
+      let filteredProducts = [];
+      let toastInstance = null;
+
+      async function loadProducts() {
+        SecurityUtils.hideElement("errorMessage");
+        SecurityUtils.showElement("loadingIndicator");
+
+        try {
+          const response = await fetch(PRODUCTS_API_URL);
+
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+
+          const products = await response.json();
+          allProducts = products;
+          filteredProducts = products;
+          
+          SecurityUtils.hideElement("loadingIndicator");
+          displayProducts(filteredProducts);
+          updateProductCount(filteredProducts.length);
+
+        } catch (err) {
+          console.error("Failed to load products:", err);
+          SecurityUtils.hideElement("loadingIndicator");
+          showError("Failed to load products. Please try again later.");
+        }
+      }
+
+      function displayProducts(products) {
+        const productContainer = document.getElementById("product-list");
+        productContainer.innerHTML = "";
+
+        if (!products || products.length === 0) {
+          productContainer.innerHTML = `
+            <div class="col-12 text-center my-5">
+              <h3>No products found</h3>
+              <p class="text-muted">Try adjusting your filters or search terms</p>
+              <button class="btn btn-primary" onclick="resetFilters()">Clear Filters</button>
+            </div>
+          `;
+          return;
+        }
+
+        products.forEach((product) => {
+          const card = document.createElement("div");
+          card.className = "col-12 col-md-6 col-lg-4";
+
+          // Safely escape all product data
+          const safeName = SecurityUtils.escapeHtml(product.name);
+          const safeDescription = SecurityUtils.escapeHtml(product.description);
+          const safeImage = SecurityUtils.escapeHtml(product.image);
+          const safeCategory = SecurityUtils.escapeHtml(product.category);
+          const safePrice = parseFloat(product.price).toFixed(2);
+          const productId = parseInt(product.id);
+
+          // Category badge color
+          const categoryColors = {
+            'Electronics': 'info',
+            'Home': 'success',
+            'Stationery': 'secondary'
+          };
+          const categoryColor = categoryColors[product.category] || 'secondary';
+
+          card.innerHTML = `
+            <div class="card h-100 shadow-sm product-card">
+              <div class="position-relative">
+                <img src="${safeImage}" class="card-img-top" alt="${safeName}" loading="lazy">
+                <span class="badge bg-${categoryColor} position-absolute top-0 end-0 m-2">${safeCategory}</span>
+              </div>
+              <div class="card-body d-flex flex-column">
+                <h5 class="card-title">${safeName}</h5>
+                <p class="card-text small text-muted flex-grow-1">${safeDescription}</p>
+                <div class="d-flex justify-content-between align-items-center mt-2">
+                  <span class="h5 mb-0 fw-bold text-primary">$${safePrice}</span>
+                  <button 
+                    class="btn btn-sm btn-primary add-to-cart-btn" 
+                    data-product-id="${productId}"
+                    data-product-name="${safeName}"
+                  >
+                    <span class="btn-text">Add to cart</span>
+                    <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+
+          productContainer.appendChild(card);
+        });
+
+        // Add event listeners to all "Add to cart" buttons
+        document.querySelectorAll('.add-to-cart-btn').forEach(button => {
+          button.addEventListener('click', handleAddToCart);
+        });
+      }
+
+      async function handleAddToCart(event) {
+        const button = event.currentTarget;
+        const productId = parseInt(button.getAttribute('data-product-id'));
+        const productName = button.getAttribute('data-product-name');
+
+        // Check if user is logged in
+        const user = SecurityUtils.getSessionData("user");
+        if (!user) {
+          showToast("Please log in to add items to your cart", "warning");
+          setTimeout(() => {
+            if (confirm("Go to login page?")) {
+              window.location.href = "login.html";
+            }
+          }, 1000);
+          return;
+        }
+
+        // Validate product ID
+        if (!productId || productId <= 0) {
+          showToast("Invalid product", "error");
+          return;
+        }
+
+        // Disable button and show loading
+        button.disabled = true;
+        button.querySelector('.btn-text').textContent = 'Adding...';
+        button.querySelector('.spinner-border').classList.remove('d-none');
+
+        try {
+          const response = await SecurityUtils.safeApiRequest(CART_API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              product_id: productId,
+              quantity: 1,
+            }),
+          });
+
+          if (response.success) {
+            showToast(`"${productName}" added to cart!`, "success");
+            button.querySelector('.btn-text').textContent = '✓ Added';
+            
+            // Reset button after 2 seconds
+            setTimeout(() => {
+              button.querySelector('.btn-text').textContent = 'Add to cart';
+              button.disabled = false;
+            }, 2000);
+          } else {
+            const errorMsg = response.data.error || "Failed to add to cart";
+            showToast(errorMsg, "error");
+            button.querySelector('.btn-text').textContent = 'Add to cart';
+            button.disabled = false;
+          }
+        } catch (error) {
+          console.error("Error adding to cart:", error);
+          showToast("Could not add to cart. Please try again.", "error");
+          button.querySelector('.btn-text').textContent = 'Add to cart';
+          button.disabled = false;
+        } finally {
+          button.querySelector('.spinner-border').classList.add('d-none');
+        }
+      }
+
+      function showToast(message, type = "success") {
+        const toastElement = document.getElementById('cartToast');
+        const toastHeader = document.getElementById('toastHeader');
+        const toastTitle = document.getElementById('toastTitle');
+
+        // Set message
+        SecurityUtils.setTextContent('toastMessage', message);
+
+        // Set color and title based on type
+        if (type === "success") {
+          toastHeader.className = 'toast-header bg-success text-white';
+          SecurityUtils.setTextContent('toastTitle', '✓ Success');
+          toastHeader.querySelector('.btn-close').className = 'btn-close btn-close-white';
+        } else if (type === "error") {
+          toastHeader.className = 'toast-header bg-danger text-white';
+          SecurityUtils.setTextContent('toastTitle', '✗ Error');
+          toastHeader.querySelector('.btn-close').className = 'btn-close btn-close-white';
+        } else if (type === "warning") {
+          toastHeader.className = 'toast-header bg-warning text-dark';
+          SecurityUtils.setTextContent('toastTitle', '⚠ Warning');
+          toastHeader.querySelector('.btn-close').className = 'btn-close';
+        } else {
+          toastHeader.className = 'toast-header bg-info text-white';
+          SecurityUtils.setTextContent('toastTitle', 'ℹ Info');
+          toastHeader.querySelector('.btn-close').className = 'btn-close btn-close-white';
+        }
+
+        // Show toast
+        if (!toastInstance) {
+          toastInstance = new bootstrap.Toast(toastElement);
+        }
+        toastInstance.show();
+      }
+
+      function filterAndSortProducts() {
+        const searchTerm = SecurityUtils.sanitizeInput(
+          document.getElementById("searchBar").value
+        ).toLowerCase();
+        const category = document.getElementById("categoryFilter").value;
+        const sortBy = document.getElementById("sortBy").value;
+
+        // Start with all products
+        let filtered = [...allProducts];
+
+        // Filter by search term
+        if (searchTerm) {
+          filtered = filtered.filter(product =>
+            product.name.toLowerCase().includes(searchTerm) ||
+            product.description.toLowerCase().includes(searchTerm) ||
+            product.category.toLowerCase().includes(searchTerm)
+          );
+        }
+
+        // Filter by category
+        if (category !== "all") {
+          filtered = filtered.filter(product => product.category === category);
+        }
+
+        // Sort products
+        if (sortBy === "name") {
+          filtered.sort((a, b) => a.name.localeCompare(b.name));
+        } else if (sortBy === "priceLow") {
+          filtered.sort((a, b) => parseFloat(a.price) - parseFloat(b.price));
+        } else if (sortBy === "priceHigh") {
+          filtered.sort((a, b) => parseFloat(b.price) - parseFloat(a.price));
+        }
+
+        filteredProducts = filtered;
+        displayProducts(filteredProducts);
+        updateProductCount(filteredProducts.length);
+      }
+
+      function updateProductCount(count) {
+        SecurityUtils.setTextContent("productCount", count.toString());
+      }
+
+      function resetFilters() {
+        document.getElementById("searchBar").value = "";
+        document.getElementById("categoryFilter").value = "all";
+        document.getElementById("sortBy").value = "default";
+        filterAndSortProducts();
+      }
+
+      function showError(message) {
+        SecurityUtils.setTextContent("errorMessage", message);
+        SecurityUtils.showElement("errorMessage");
+        
+        const productContainer = document.getElementById("product-list");
+        productContainer.innerHTML = `
+          <div class="col-12 text-center my-5">
+            <h3 class="text-danger">Error</h3>
+            <p>${SecurityUtils.escapeHtml(message)}</p>
+            <button class="btn btn-primary" onclick="loadProducts()">Try Again</button>
+          </div>
+        `;
+      }
+
+      // Event listeners
+      document.addEventListener("DOMContentLoaded", () => {
+        loadProducts();
+
+        // Search bar listener with debounce
+        let searchTimeout;
+        document.getElementById("searchBar").addEventListener("input", () => {
+          clearTimeout(searchTimeout);
+          searchTimeout = setTimeout(filterAndSortProducts, 300);
+        });
+
+        // Filter listeners
+        document.getElementById("categoryFilter").addEventListener("change", filterAndSortProducts);
+        document.getElementById("sortBy").addEventListener("change", filterAndSortProducts);
+      });
+
+      // Add smooth scroll for anchor links
+      document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+        anchor.addEventListener('click', function (e) {
+          e.preventDefault();
+          const target = document.querySelector(this.getAttribute('href'));
+          if (target) {
+            target.scrollIntoView({ behavior: 'smooth' });
+          }
+        });
+      });
+    </script>
+
+    <style>
+      .product-card {
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+      }
+
+      .product-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15) !important;
+      }
+
+      .search-container {
+        width: 300px;
+      }
+
+      .add-to-cart-btn {
+        min-width: 110px;
+        position: relative;
+      }
+
+      .add-to-cart-btn:disabled {
+        cursor: not-allowed;
+      }
+
+      @media (max-width: 991px) {
+        .search-container {
+          width: 100%;
+          margin: 1rem 0;
+        }
+      }
+    </style>
+  </body>
+</html>
